@@ -39,7 +39,7 @@
   />
   <article class="privacy-notice" lang="en">
     <h1>Privacy Policy for {appName}</h1>
-    <p>Updated <time datetime="2026-12-22">22 December 2026</time></p>
+    <p>Updated <time datetime="2026-12-28">28 December 2026</time></p>
     <p>
       For privacy questions or requests, email
       {@render contact()}. <a href="#delete-data">How to delete your data</a>
@@ -51,18 +51,18 @@
       device” is off. We store them with Cloudflare.
     </p>
     <p>
-      To fix problems, we receive error messages, recent actions and browser details. We keep
-      reports for up to three months. For up to seven days, a failed request’s reference number can
-      link a report to your account. We keep grouped error summaries for up to 13 months after the
-      last report.
+      To fix problems, we receive error messages, the country you connect from, basic details about
+      your browser and device, and your recent actions in the app. We keep reports for up to three
+      months. For up to seven days, a failed request’s reference number can link a report to your
+      account. We keep grouped error summaries for up to 13 months after the last report.
       <AppLink href={`${LEGAL_MUSIC_PRIVACY}#diagnostics`}>What error reports include</AppLink>
     </p>
 
     <h2>Send usage counts</h2>
     <p>
-      Usage events tell us which screens you open and what you do, like playing a song. A random ID
-      groups events from one visit. We keep individual events for up to three months, and may keep
-      anonymous summary totals longer.
+      Usage events tell us which screens you open and what you do, like playing a song. They also
+      include the country you connect from. A random ID groups events from one visit. We keep
+      individual events for up to three months, and may keep anonymous summary totals longer.
     </p>
     <p>
       We also use Cloudflare Web Analytics to count visits. It shows us visit totals by page,
