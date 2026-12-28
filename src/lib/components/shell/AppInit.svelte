@@ -390,7 +390,7 @@
     <div class="rotate-screen-install">
       {#if isOnMobile}
         {#if pwaStore.state.installEvent}
-          <AppButton onclick={() => pwaStore.install().catch(() => {})} cssVar="accent">
+          <AppButton onclick={pwaStore.install} cssVar="accent">
             <IconDownload aria-hidden="true" />
             {t('home:install_app')}
           </AppButton>
