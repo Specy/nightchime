@@ -61,14 +61,15 @@ jobs:
       - name: Publish Genshin Music
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CF_PAGES_TOKEN }}
+          # A token that edits Workers. CF_PAGES_TOKEN stays for the old Apps, on Cloudflare Pages.
+          apiToken: ${{ secrets.CF_WORKERS_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           # With no music service (MUSIC_SERVICE_ORIGIN unset) the Worker goes with no MUSIC binding (wrangler.jsonc).
           command: deploy --env ${{ vars.MUSIC_SERVICE_ORIGIN != '' && 'genshin' || 'genshin-off' }}
       - name: Publish Sky Music
         uses: cloudflare/wrangler-action@v3
         with:
-          apiToken: ${{ secrets.CF_PAGES_TOKEN }}
+          apiToken: ${{ secrets.CF_WORKERS_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           # With no music service (MUSIC_SERVICE_ORIGIN unset) the Worker goes with no MUSIC binding (wrangler.jsonc).
           command: deploy --env ${{ vars.MUSIC_SERVICE_ORIGIN != '' && 'sky' || 'sky-off' }}
