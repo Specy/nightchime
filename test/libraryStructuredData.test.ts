@@ -1,10 +1,15 @@
 import {describe, expect, it} from 'vite-plus/test'
 import {authorLd, canonicalUrl, DESCRIPTION_MAX, libraryLd, shortDescription, songLd} from '../src/lib/music/library/structuredData'
-import {CANONICAL_ORIGIN, jsonLdScriptTag} from '../src/lib/seo'
+import {CANONICAL_ORIGIN, canonicalOriginOf, jsonLdScriptTag} from '../src/lib/seo'
+import {authorInSearch, songInSearch} from '../src/lib/music/library/inSearch'
+import {game as currentGame} from '$game'
 import type {AuthorPage, LibrarySongPage} from '../src/lib/music/contract'
 
 // What the Song Library's pages tell search engines and link previews
 // (src/lib/music/library/structuredData.ts), in their <svelte:head>.
+
+const GAME = currentGame.id === 'sky' ? 'sky' : 'genshin'
+const OTHER = GAME === 'sky' ? 'genshin' : 'sky'
 
 const author = {id: 'profile-ana-00000001', handle: 'ana_plays', displayName: 'Ana', picture: null}
 const at = new Date('2026-11-02T10:00:00Z')
@@ -14,7 +19,7 @@ const song = {
     title: 'Moonlit Path',
     artist: null,
     author,
-    facts: {game: 'genshin', kind: 'composed', instruments: ['Lyre'], lengthMs: 60_000, noteCount: 120, bpm: 220, complexity: 3},
+    facts: {game: GAME, kind: 'composed', instruments: ['Lyre'], lengthMs: 60_000, noteCount: 120, bpm: 220, complexity: 3},
     downloads: 41,
     reviews: {count: 4, overall: 4.5, accuracy: null, playability: null},
     publishedAt: at,
@@ -64,6 +69,28 @@ describe('the structured data', () => {
         expect(ld).not.toHaveProperty('image')
         expect(songLd(page, '', 'https://beta.example/library/preview/song/song00000000000001/abc.jpg')).toMatchObject({image: 'https://beta.example/library/preview/song/song00000000000001/abc.jpg'})
         expect(songLd(page, '', '/_app/library.jpg')).toMatchObject({image: `${CANONICAL_ORIGIN}/_app/library.jpg`})
+    })
+
+    it('of a song of the other game names its page, and its author\'s, in the App of that game, whichever App shows it', () => {
+        const origin = canonicalOriginOf(OTHER)
+        expect(origin).not.toBe(CANONICAL_ORIGIN)
+        const facts = {...page.song.facts, game: OTHER} as const
+        const ld = songLd({...page, song: {...page.song, facts}, editedFrom: {...song, facts: page.song.facts}}, '')
+        expect(ld).toMatchObject({
+            url: `${origin}/library/song/song00000000000001/moonlit-path`,
+            author: {url: `${origin}/library/author/profile-ana-00000001/ana-plays`},
+            // Each song by its own game.
+            isBasedOn: {url: `${CANONICAL_ORIGIN}/library/song/song00000000000001/moonlit-path`},
+        })
+        expect(songInSearch({facts})).toEqual({canonicalOrigin: origin})
+        expect(songInSearch(page.song)).toEqual({canonicalOrigin: CANONICAL_ORIGIN})
+        // A game this build does not know is this App's to answer for.
+        expect(canonicalOriginOf('constructor')).toBe(CANONICAL_ORIGIN)
+    })
+
+    it('leaves out of search only an author with no song of this game', () => {
+        expect(authorInSearch({songs: 0})).toEqual({noindex: true})
+        expect(authorInSearch({songs: 1})).toEqual({})
     })
 
     it('of an author\'s profile is a ProfilePage about the Person, with their links', () => {

@@ -88,7 +88,6 @@
   import { emit } from '$lib/telemetry';
   import type { ListenRequest } from '$stores/ListenStore.svelte';
   import {
-    FITS_ONE_KEYBOARD_FROM,
     SONG_CATEGORIES,
     type LibrarySong,
     type LibrarySongPage,
@@ -129,6 +128,7 @@
   import { songTime } from '$lib/music/listen/time';
   import { EMPTY_VIEW, libraryAddress, readSearch } from '$lib/music/library/view';
   import { moreByInput, moreByOf, type MoreByRead } from '$lib/music/library/moreBy';
+  import { similarInput, similarOf, type SimilarRead } from '$lib/music/library/similar';
   import { language, t, tInstrument } from '$i18n/binding.svelte';
 
   type Shown =
@@ -155,6 +155,7 @@
   let {
     initial = null,
     initialMoreBy = null,
+    initialSimilar = null,
   }: {
     /**
      * The song read for the page before it shows: by the server that rendered it, or by the route's
@@ -163,10 +164,13 @@
     initial?: LibrarySongPage | null;
     /** "More by", read by the server with the song (../../../music/library/moreBy.ts). */
     initialMoreBy?: MoreByRead | null;
+    /** The songs with similar names, read with it. */
+    initialSimilar?: SimilarRead | null;
   } = $props();
   /** The last `initial` shown: a song opened afterwards from another song's page brings its own. */
   let initialTaken: LibrarySongPage | null = null;
   let initialMoreByTaken = false;
+  let initialSimilarTaken = false;
 
   const id = $derived(readSongIdParam(page.params.id));
   /** Raised to read the song again: "Try again", back online. */
@@ -317,8 +321,6 @@
     readonly song: ReturnType<typeof songOfFile>;
     /** Undefined while it is still worked out from the file; null where it cannot be. */
     readonly complexity: ComplexityBreakdownData | null | undefined;
-    /** The instrument that has a key for every note of the file; null while unknown, or for none. */
-    readonly fitOn: string | null;
     readonly seen: { readonly at: number; readonly owner: Owner | undefined } | null;
     readonly keptFor: Owner;
     readonly failed: boolean;
@@ -342,6 +344,27 @@
     untrack(() =>
       initialMoreBy !== null && initial?.song.id === initialMoreBy.song ? initialMoreBy : null
     )
+  );
+  /**
+   * The songs with similar names, as `moreBy` is: with none once a read of them gave no answer, so
+   * that "More by" under them, which waits for them (moreByShown), is not held back.
+   */
+  let similar = $state.raw<SimilarRead | null>(
+    untrack(() =>
+      initialSimilar !== null && initial?.song.id === initialSimilar.song ? initialSimilar : null
+    )
+  );
+  const similarRead = $derived(similar !== null && similar.song === songId ? similar.songs : null);
+  /**
+   * "More by", once it is known whether the songs with similar names go above it, so that they do not
+   * push it down; at once when it came with the page, whatever came with it.
+   */
+  const moreByShown = $derived(
+    moreBy !== null &&
+      moreBy.song === songId &&
+      (similarRead !== null || initialMoreBy?.song === songId)
+      ? moreBy.songs
+      : []
   );
   /** Whether the page's song was read from its file, now or kept: it can be listened to offline. */
   const fileHere = $derived(sheetShown !== null && sheetShown.song !== null);
@@ -477,6 +500,17 @@
     untrack(() => void readMoreBy(author, of, asked));
   });
 
+  // The songs with similar names, once for the song, and again as "More by" is: not when only its
+  // figures are read again.
+  $effect(() => {
+    const of = songId;
+    void request;
+    if (of === null || music.service === null) return;
+    untrack(() => {
+      if (shown.kind === 'ready') void readSimilar(shown.page);
+    });
+  });
+
   // The person's own song that remembers being published as this one, when it is on this device:
   // the page offers it in the place of a Download, and plays and practises it.
   $effect(() => {
@@ -562,7 +596,6 @@
         key,
         song: null,
         complexity: null,
-        fitOn: null,
         seen: null,
         keptFor: null,
         failed: got.error !== null,
@@ -578,25 +611,18 @@
       failed: false,
     };
     // Publish the sheet immediately so SongSheet and offline Play are never blocked on Complexity.
-    sheet = { ...baseSheet, complexity: undefined, fitOn: null };
+    sheet = { ...baseSheet, complexity: undefined };
 
     let complexity: ComplexityBreakdownData | null = null;
-    let fitOn: string | null = null;
     try {
-      const [{ complexityFromRaw }, { keyboardFitFromRaw }] = await Promise.all([
-        import('@specy/song-format/complexity'),
-        import('@specy/song-format/keyboardFit'),
-      ]);
+      const { complexityFromRaw } = await import('@specy/song-format/complexity');
       complexity = complexityFromRaw(got.song)?.breakdown ?? null;
-      // Named only for a song that fits whole, as the fact beside it says of the song.
-      const fit = keyboardFitFromRaw(got.song);
-      if (fit !== null && fit.percent >= FITS_ONE_KEYBOARD_FROM) fitOn = fit.instrument;
     } catch {
       // Keep the sheet rendered without a breakdown if the dynamic Complexity module fails to load.
     }
     if (!alive || req !== sheetRequest || song === null || listenKeyOf(song) !== key) return;
     // Null too: the breakdown's place, held until now, is given up.
-    sheet = { ...baseSheet, complexity, fitOn };
+    sheet = { ...baseSheet, complexity };
   }
 
   async function readMoreBy(author: string, of: string, asked: number) {
@@ -615,6 +641,28 @@
     } catch (error) {
       console.error("library: the author's songs were not read", error);
     }
+  }
+
+  async function readSimilar(of: LibrarySongPage) {
+    const service = music.service;
+    if (service === null) return;
+    const song = of.song.id;
+    // What the server read with the page, taken in place of a read of its own, once.
+    if (!initialSimilarTaken && initialSimilar !== null && initialSimilar.song === song) {
+      initialSimilarTaken = true;
+      if (similar?.song !== song) similar = initialSimilar;
+      return;
+    }
+    let songs: readonly LibrarySong[] = [];
+    try {
+      const got = await service.public.songs.similar(similarInput(of.song));
+      if (got.ok) songs = similarOf(got.value.songs, of);
+    } catch (error) {
+      console.error('library: the songs with similar names were not read', error);
+    }
+    if (!alive || songId !== song) return;
+    // One that gave no answer leaves those already shown.
+    if (songs.length > 0 || similar?.song !== song) similar = { song, songs };
   }
 
   async function readPublishedCopy(songId: string) {
@@ -1031,7 +1079,7 @@
               <ComplexityMark level={song.facts.complexity} tooltip={false} labelled />
             </FactPill>
             <FactPill>
-              <PlayableMark fit={song.facts.keyboardFit} instrument={sheetShown?.fitOn ?? null} />
+              <PlayableMark fit={song.facts.keyboardFit} instrument={song.facts.fitOn} />
             </FactPill>
             <FactPill>
               <IconClock aria-hidden="true" />
@@ -1215,7 +1263,13 @@
           {@render cards(view.remixes.songs, 'song-made-from-title')}
         </section>
       {/if}
-      {#if moreBy !== null && moreBy.song === songId && moreBy.songs.length > 0}
+      {#if similarRead !== null && similarRead.length > 0}
+        <section class={['song-section', 'song-similar']} aria-labelledby="song-similar-title">
+          <SectionHeading id="song-similar-title" title={t('library_song:similar')} />
+          {@render cards(similarRead, 'song-similar-title')}
+        </section>
+      {/if}
+      {#if moreByShown.length > 0}
         <section class={['song-section', 'song-more-by']} aria-labelledby="song-more-by-title">
           <SectionHeading
             id="song-more-by-title"
@@ -1223,7 +1277,7 @@
             seeAll={{ href: authorPageOf(song.author) }}
             seeAllLabel={t('profile:view_profile')}
           />
-          {@render cards(moreBy.songs, 'song-more-by-title')}
+          {@render cards(moreByShown, 'song-more-by-title')}
         </section>
       {/if}
     </div>

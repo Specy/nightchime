@@ -1892,6 +1892,7 @@
     "offline": "Çevrimdışısınız.",
     "made_from_this": "Bu şarkıdan yapılanlar",
     "show_all": "Tümünü göster ({{number}})",
+    "similar": "Benzer adlı şarkılar",
     "more_by": "{{name}} kullanıcısından diğerleri",
     "sheet": "Nota",
     "show_whole_sheet": "Notanın tamamını göster",

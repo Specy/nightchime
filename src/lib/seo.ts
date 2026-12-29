@@ -1,5 +1,6 @@
 import { game } from '$game';
 import { CANONICAL_ORIGIN_OVERRIDE } from '$lib/env';
+import { gamesMeta } from '$lib/games/registry';
 import { appPathname } from '$lib/utils/appPathname';
 import shareHome from '$game/share/home.jpg';
 import sharePlayer from '$game/share/player.jpg';
@@ -12,6 +13,17 @@ import shareLibrary from '$game/share/library.jpg';
 
 /** The origin this build's pages declare as their own — see game.json's `canonicalOrigin`. */
 export const CANONICAL_ORIGIN = CANONICAL_ORIGIN_OVERRIDE || game.meta.canonicalOrigin;
+
+/**
+ * The canonical origin of the App of `gameId`, for a page both Apps serve that belongs to one of
+ * them: a Published Song's (ADR-0032). This build's own for a game it does not know, and for every
+ * game where one origin stands for them all (PUBLIC_CANONICAL_ORIGIN).
+ */
+export function canonicalOriginOf(gameId: string): string {
+  if (CANONICAL_ORIGIN_OVERRIDE) return CANONICAL_ORIGIN_OVERRIDE;
+  const known = Object.entries(gamesMeta).find(([id]) => id === gameId);
+  return known?.[1].gameJson.meta.canonicalOrigin ?? CANONICAL_ORIGIN;
+}
 
 /**
  * The picture a shared link shows, one per tool, from the active game's own share/ folder: each
@@ -40,11 +52,12 @@ export const DEFAULT_SOCIAL_IMAGE = SHARE_IMAGES.home;
  * An absolute URL on the canonical origin for a path this app serves. The path may carry the
  * SvelteKit base (asset('assets/...')), which is stripped the same way RootMetadata strips it for
  * the canonical link, so the subpath builds and the root build name the same image. A value that
- * is already absolute passes through unchanged.
+ * is already absolute passes through unchanged. `origin` is another App's (canonicalOriginOf) for a
+ * page that belongs to it.
  */
-export function absoluteUrl(path: string): string {
+export function absoluteUrl(path: string, origin: string = CANONICAL_ORIGIN): string {
   if (/^https?:\/\//.test(path)) return path;
-  return `${CANONICAL_ORIGIN}${appPathname(path)}`;
+  return `${origin}${appPathname(path)}`;
 }
 
 /** The full <title> for a page: its own headline, then the game's name. */

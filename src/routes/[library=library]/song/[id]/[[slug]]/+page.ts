@@ -2,6 +2,7 @@ import { browser } from '$app/env';
 import type { PageLoad } from './$types';
 import { NOT_RENDERED, readsForServer } from '$lib/music/library/pageLoads';
 import { readSongIdParam } from '$lib/music/library/addresses';
+import { songInSearch } from '$lib/music/library/inSearch';
 import { music } from '$lib/music/switch.svelte';
 
 // A Published Song's page, /library/song/<id>/<slug> (src/lib/music/library/addresses.ts), there
@@ -20,7 +21,11 @@ export const load: PageLoad = async (event) => {
     if (id !== null) {
       try {
         const got = await music.service.public.songs.get({ id });
-        if (got.ok) return { rendered: { page: got.value, moreBy: null } };
+        if (got.ok)
+          return {
+            rendered: { page: got.value, moreBy: null, similar: null },
+            inSearch: songInSearch(got.value.song),
+          };
       } catch {
         // Fall through to let SongPage show its inline offline / cached / retry state.
       }

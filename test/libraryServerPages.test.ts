@@ -24,6 +24,8 @@ import {encodeRpc} from '../src/lib/music/demoPages'
 import {queryOf, readLibraryAddress} from '../src/lib/music/library/view'
 import {LIBRARY_PAGE_DEFAULT} from '../src/lib/music/contract'
 import {moreByInput} from '../src/lib/music/library/moreBy'
+import {similarInput} from '../src/lib/music/library/similar'
+import {CANONICAL_ORIGIN} from '../src/lib/seo'
 import {musicAppStandIn} from '../src/lib/music/standIn'
 import {encodeSongFile} from '../src/lib/sync/songFile'
 import {
@@ -66,6 +68,7 @@ async function service() {
         const procedure = url.pathname.replace('/public/', '')
         const got =
             procedure === 'songs/get' ? await world.service.public.songs.get(input_ as {id: string})
+            : procedure === 'songs/similar' ? await world.service.public.songs.similar(input_ as {title: string, except?: string})
             : procedure === 'shares/get' ? await world.service.public.shares.get(input_ as {id: string})
             : procedure === 'authors/get' ? await world.service.public.authors.get(input_ as {id: string})
             : await world.service.public.songs.list(input_ as {game: typeof APP_GAME})
@@ -104,28 +107,38 @@ afterEach(() => {
 })
 
 describe('a song\'s page on the server', () => {
-    it('reads the song as the page reads it, never its file, and "More by" as the page reads it, and is drawn from both at its canonical address', async () => {
+    it('reads the song as the page reads it, never its file, and "More by" and the songs with similar names as the page reads them, and is drawn from all three at its canonical address', async () => {
         const {world, id, fetch, asked} = await service()
         const other = await world.addSong({author: ANA.id, title: 'Starlit Road', file: songFile('Starlit Road')})
+        const version = await world.addSong({author: ANA.id, title: 'Moonlit Path (easy)', file: songFile('Moonlit Path (easy)')})
         const url = new URL(`http://app.example/library/song/${id}/moonlit-path`)
         const got = await loadSongPage({params: {id, slug: 'moonlit-path'}, url, fetch})
         expect(got.rendered?.page.song.title).toBe('Moonlit Path')
         expect(got.rendered?.Page).toBeTypeOf('function')
         // The page's own song left out of "More by".
         expect(got.rendered?.moreBy?.song).toBe(id)
-        expect(got.rendered?.moreBy?.songs.map(song => song.id)).toEqual([other])
-        expect(asked).toEqual([publicReadAddress('songs/get', {id}), publicReadAddress('authors/get', moreByInput(ANA.id))])
+        expect(got.rendered?.moreBy?.songs.map(song => song.id)).toEqual(expect.arrayContaining([other]))
+        expect(got.rendered?.similar?.song).toBe(id)
+        expect(got.rendered?.similar?.songs.map(song => song.id)).toEqual([version])
+        // Known to search engines by its page in the App of its own game, this one.
+        expect(got).toMatchObject({inSearch: {canonicalOrigin: CANONICAL_ORIGIN}})
+        expect(asked).toEqual([
+            publicReadAddress('songs/get', {id}),
+            publicReadAddress('authors/get', moreByInput(ANA.id)),
+            publicReadAddress('songs/similar', similarInput({id, title: 'Moonlit Path'})),
+        ])
         expect(asked.some(address => address.includes('/songs/file'))).toBe(false)
     })
 
-    it('is drawn with no "More by" when the author\'s page did not come: the page reads it itself', async () => {
+    it('is drawn with no "More by" when the author\'s page did not come, nor songs with similar names from a service without that read: the page reads them itself', async () => {
         const {id, fetch} = await service()
         const url = new URL(`http://app.example/library/song/${id}/moonlit-path`)
         const withoutAuthor = async (input: RequestInfo | URL) =>
-            String(input).includes('/authors/get') ? failing(503, 'NO_ANSWER')() : fetch(input)
+            String(input).includes('/authors/get') || String(input).includes('/songs/similar') ? failing(404, 'NOT_FOUND')() : fetch(input)
         const got = await loadSongPage({params: {id, slug: 'moonlit-path'}, url, fetch: withoutAuthor})
         expect(got.rendered?.page.song.title).toBe('Moonlit Path')
         expect(got.rendered?.moreBy).toBeNull()
+        expect(got.rendered?.similar).toBeNull()
     })
 
     it('sends a missing or outdated slug to the canonical address, keeping the query', async () => {
@@ -281,12 +294,25 @@ describe('an author\'s profile on the server', () => {
         const url = new URL(`http://app.example/library/author/${ANA.id}/ana-plays`)
         const got = await loadAuthorPage({params: {id: ANA.id, slug: 'ana-plays'}, url, fetch})
         expect(got.rendered?.page.author.handle).toBe('ana_plays')
+        expect(got).toMatchObject({inSearch: {}})
+        expect(got).not.toHaveProperty('inSearch.noindex')
         expect(asked).toEqual([publicReadAddress('authors/get', {id: ANA.id, game: APP_GAME, order: 'best', limit: LIBRARY_PAGE_DEFAULT})])
         const error = await thrown(() => loadAuthorPage({params: {id: ANA.id}, url: new URL(`http://app.example/library/author/${ANA.id}`), fetch}))
         if (!isRedirect(error)) throw new Error('no redirect')
         expect(error.location).toBe(`/library/author/${ANA.id}/ana-plays`)
         const missing = await thrown(() => loadAuthorPage({params: {id: 'profile-nobody-00001'}, url, fetch}))
         expect(isHttpError(missing) && missing.status).toBe(404)
+    })
+})
+
+describe('an author with no song of this App\'s game', () => {
+    it('has a page here, left out of search', async () => {
+        const {world, fetch} = await service()
+        world.addAuthor({id: 'profile-ben-00000001', displayName: 'Ben'}, 'ben_plays')
+        const url = new URL('http://app.example/library/author/profile-ben-00000001/ben-plays')
+        const got = await loadAuthorPage({params: {id: 'profile-ben-00000001', slug: 'ben-plays'}, url, fetch})
+        expect(got.rendered?.page.author.songs).toBe(0)
+        expect(got).toMatchObject({inSearch: {noindex: true}})
     })
 })
 

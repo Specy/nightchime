@@ -76,6 +76,7 @@ import {
   PUBLISHED_DESCRIPTION_MAX,
   PUBLISHED_KINDS,
   REMIXES_SHOWN,
+  SIMILAR_SHOWN,
   REPORT_NOTE_MAX,
   REVIEW_AVERAGE_MIN,
   REVIEW_SCORES,
@@ -963,6 +964,7 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
     if (!read.ok) return { ok: false, error: { code: 'NOT_A_SONG', reason: read.reason } };
     const facts = songFacts(read.song);
     const kind = PUBLISHED_KINDS.find((published) => published === facts.kind);
+    const fit = read.song.type === 'vsrg' ? null : keyboardFit(read.song);
     return {
       ok: true,
       read: {
@@ -980,7 +982,9 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
                 bpm: facts.bpm,
                 complexity: complexity(read.song).level,
                 // A chart has none, and is not published: its kind is none of the published ones.
-                keyboardFit: read.song.type === 'vsrg' ? 0 : keyboardFit(read.song).percent,
+                keyboardFit: fit?.percent ?? 0,
+                fitOn:
+                  fit !== null && fit.percent >= FITS_ONE_KEYBOARD_FROM ? fit.instrument : null,
               },
         fingerprint: await notesFingerprint(read.song),
         // A Last Editor counts with it: the library's own files name nobody it did not sign for.
@@ -1820,6 +1824,28 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
                 count: remixes.length,
               },
             },
+          };
+        },
+        // The server compares titles word by word, weighed by how many songs have each word
+        // (reading/similar.ts); here, one title inside the other is enough.
+        async similar({ title, except }) {
+          const stop = gate('public.songs.similar');
+          if (stop !== null) return { ok: false, error: stop };
+          const asked = searchable(title);
+          const alike = inOrder(
+            [...songs.values()].filter((song) => {
+              const other = searchable(song.title);
+              return (
+                song.id !== except &&
+                shown(song) &&
+                (other.includes(asked) || asked.includes(other))
+              );
+            }),
+            'best'
+          );
+          return {
+            ok: true,
+            value: { songs: alike.slice(0, SIMILAR_SHOWN).map(({ song }) => librarySongOf(song)) },
           };
         },
         async file(input) {

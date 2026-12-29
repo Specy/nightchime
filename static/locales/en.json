@@ -1892,6 +1892,7 @@
     "offline": "You are offline.",
     "made_from_this": "Remixes",
     "show_all": "Show all ({{number}})",
+    "similar": "Songs with similar names",
     "more_by": "More by {{name}}",
     "sheet": "Sheet",
     "show_whole_sheet": "Show full sheet",

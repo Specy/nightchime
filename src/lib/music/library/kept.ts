@@ -200,7 +200,19 @@ function parseFacts(value: unknown): PublishedFacts | undefined {
   if (game === undefined || kind === undefined || complexity === undefined) return undefined;
   if (instruments === undefined || lengthMs === undefined) return undefined;
   if (noteCount === undefined || bpm === undefined || keyboardFit === undefined) return undefined;
-  return { game, kind, instruments, lengthMs, noteCount, bpm, complexity, keyboardFit };
+  // None in a copy kept before the service gave it.
+  const fitOn = nullable(value.fitOn, text);
+  return {
+    game,
+    kind,
+    instruments,
+    lengthMs,
+    noteCount,
+    bpm,
+    complexity,
+    keyboardFit,
+    ...(fitOn !== undefined && { fitOn }),
+  };
 }
 
 function parseReviews(value: unknown): ReviewSummary | undefined {

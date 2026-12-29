@@ -1902,6 +1902,7 @@
     "offline": "No tienes conexión.",
     "made_from_this": "Hechas a partir de esta canción",
     "show_all": "Ver todas ({{number}})",
+    "similar": "Canciones con nombres parecidos",
     "more_by": "Más de {{name}}",
     "sheet": "Partitura",
     "show_whole_sheet": "Ver la partitura completa",

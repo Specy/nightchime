@@ -4,19 +4,30 @@
  * (JSON-LD) of a song's page (MusicComposition), an author's profile (ProfilePage about a Person)
  * and the library's home (CollectionPage). Every address in them is absolute on the canonical
  * origin, as the blog's structured data has it, so that the subpath builds and the beta name the
- * same pages. They are written into the page by jsonLdScriptTag ($lib/seo), which escapes what
+ * same pages; a song's, and its author's beside it, on the origin of the App of the song's game,
+ * as the page's canonical link has it (ADR-0032). They are written into the page by jsonLdScriptTag ($lib/seo), which escapes what
  * could close the script.
  */
-import { absoluteUrl, withoutEmoji } from '$lib/seo';
+import { absoluteUrl, canonicalOriginOf, withoutEmoji } from '$lib/seo';
 import type { AuthorPage, LibrarySong, LibrarySongPage, PublicAuthor } from '../contract';
 import { authorPageOf, LIBRARY_PATH, songPageOf } from './addresses';
 
 /** About as long as a search result shows a description. */
 export const DESCRIPTION_MAX = 160;
 
-/** A page's address, absolute on the canonical origin, its slug's letters written as an address writes them. */
-export function canonicalUrl(path: string): string {
-  return absoluteUrl(encodeURI(path));
+/**
+ * A page's address, absolute on the canonical origin (or `origin`, another App's), its slug's letters
+ * written as an address writes them.
+ */
+export function canonicalUrl(path: string, origin?: string): string {
+  return absoluteUrl(encodeURI(path), origin);
+}
+
+/** A song's canonical address: its page in the App of the game it was made for, whichever App shows it. */
+export function songUrl(
+  song: Pick<LibrarySong, 'id' | 'title'> & { readonly facts: Pick<LibrarySong['facts'], 'game'> }
+): string {
+  return canonicalUrl(songPageOf(song), canonicalOriginOf(song.facts.game));
 }
 
 /**
@@ -45,12 +56,12 @@ function shownName(author: PublicAuthor): string {
   return author.displayName ?? `@${author.handle}`;
 }
 
-function personLd(author: PublicAuthor) {
+function personLd(author: PublicAuthor, origin?: string) {
   return {
     '@type': 'Person',
     name: shownName(author),
     alternateName: `@${author.handle}`,
-    url: canonicalUrl(authorPageOf(author)),
+    url: canonicalUrl(authorPageOf(author), origin),
   };
 }
 
@@ -61,18 +72,18 @@ function day(date: Date): string {
 /** schema.org MusicComposition for a song's page: the song as its author arranged it. */
 export function songLd(page: LibrarySongPage, description: string, image?: string) {
   const song = page.song;
+  // The author's page there lists this song; in the other App it may have none to show.
+  const author = personLd(song.author, canonicalOriginOf(song.facts.game));
   return {
     '@context': 'https://schema.org',
     '@type': 'MusicComposition',
     name: withoutEmoji(song.title) || song.title,
-    url: canonicalUrl(songPageOf(song)),
+    url: songUrl(song),
     ...(description !== '' && { description }),
     // The picture its link shows (./previewPicture.ts), as the page's own tags name it.
     ...(image !== undefined && { image: absoluteUrl(image) }),
     // The credit can name an artist or a source, without identifying a composer.
-    ...(song.artist
-      ? { creditText: song.artist, contributor: personLd(song.author) }
-      : { author: personLd(song.author) }),
+    ...(song.artist ? { creditText: song.artist, contributor: author } : { author }),
     datePublished: day(song.publishedAt),
     dateModified: day(song.updatedAt),
     ...(song.categories.length > 0 && { genre: song.categories }),
@@ -95,7 +106,7 @@ export function songLd(page: LibrarySongPage, description: string, image?: strin
 }
 
 function editedFromLd(song: LibrarySong) {
-  return { '@type': 'MusicComposition', name: song.title, url: canonicalUrl(songPageOf(song)) };
+  return { '@type': 'MusicComposition', name: song.title, url: songUrl(song) };
 }
 
 /** schema.org ProfilePage for an author's profile, about the Person and their links' addresses. */

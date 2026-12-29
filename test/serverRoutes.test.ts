@@ -45,10 +45,10 @@ describe('the routes rendered on the server', () => {
         expect(loads.filter(path => path.includes('.server.')).map(routeOf)).toEqual([])
     })
 
-    it('answer one address beside the pages, never prerendered: the pictures of link previews, under the library', () => {
+    it('answer two addresses beside the pages, never prerendered: the pictures of link previews and the songs\' sitemap, under the library', () => {
         const endpoints = files(ROUTES).filter(path => /\+server\.ts$/.test(path))
         const answered = endpoints.filter(path => /export const prerender = false/.test(readFileSync(path, 'utf8'))).map(routeOf)
-        expect(answered).toEqual(['[library=library]/preview/[kind]/[id]/[hash].jpg'])
+        expect(answered.sort()).toEqual(['[library=library]/preview/[kind]/[id]/[hash].jpg', '[library=library]/sitemap.xml'])
     })
 
     it('need no music Worker where there is no music service: each Worker deployed has a twin with no MUSIC binding, chosen by the build\'s own variable', () => {

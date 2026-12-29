@@ -31,7 +31,11 @@
 
 {#if rendered !== null || music.on}
   <DefaultPage scroll songsMenu>
-    <SongPage initial={data.rendered?.page ?? null} initialMoreBy={data.rendered?.moreBy ?? null} />
+    <SongPage
+      initial={data.rendered?.page ?? null}
+      initialMoreBy={data.rendered?.moreBy ?? null}
+      initialSimilar={data.rendered?.similar ?? null}
+    />
     <LibraryFooter />
   </DefaultPage>
 {:else if starting}

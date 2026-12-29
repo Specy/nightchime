@@ -44,7 +44,7 @@
     "@insertish/zangodb": "^1.0.12-nomemo",
     "@mediabunny/mp3-encoder": "1.60.0",
     "@specy/song-format": "workspace:*",
-    "@specy/specy-client": "0.2.0",
+    "@specy/specy-client": "0.2.1-beta.25",
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs-backend-wasm": "3.21.0",
     "@tensorflow/tfjs-core": "3.21.0",

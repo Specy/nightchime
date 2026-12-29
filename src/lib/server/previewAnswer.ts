@@ -30,6 +30,7 @@ import {
   type PreviewCard,
   type PreviewKind,
 } from '$lib/music/library/previewCard';
+import type { KeptAnswers } from './keptAnswers';
 import type { DrawnPreview } from './previewImage';
 
 /** How long Cloudflare's cache, and a platform that asks, keeps a picture: a week. */
@@ -62,16 +63,10 @@ export interface PreviewBucket {
   delete(key: string): Promise<void>;
 }
 
-/** Cloudflare's cache of answers, by address. */
-export interface PreviewKept {
-  match(address: string): Promise<Response | undefined>;
-  put(address: string, answer: Response): Promise<void>;
-}
-
 /** Everything an answer reads, keeps and draws with. */
 export interface PreviewPlace {
   /** Null where there is none: the development server, and a Worker at its workers.dev address. */
-  readonly kept: PreviewKept | null;
+  readonly kept: KeptAnswers | null;
   /** Null where no bucket is bound: every picture is then drawn. */
   readonly bucket: PreviewBucket | null;
   readCard(kind: PreviewKind, id: string): Promise<CardRead>;

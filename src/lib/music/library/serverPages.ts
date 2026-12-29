@@ -37,8 +37,10 @@ import {
   slugOf,
   songPageOf,
 } from './addresses';
+import { authorInSearch, songInSearch } from './inSearch';
 import { moreByInput, moreByOf, type MoreByRead } from './moreBy';
 import { NOT_RENDERED } from './pageLoads';
+import { similarInput, similarOf, type SimilarRead } from './similar';
 import { authorQueryOf, EMPTY_VIEW, narrowed, queryOf, readLibraryAddress, viewKey } from './view';
 
 /** What a load does with a read that gave no value. */
@@ -71,10 +73,10 @@ type PageEvent = Pick<
 
 /**
  * A Published Song's page: the song, read as the page reads it (`{ id }`); its file never, so that
- * its notes stay out of the page (the sheet, Listen and Play read it in the browser). Then "More
- * by", the author's page as the page reads it (./moreBy.ts), so that the browser asks the service
- * for neither as it takes the page over; one that did not come leaves the page to read it, as it
- * did before.
+ * its notes stay out of the page (the sheet, Listen and Play read it in the browser). Then the songs
+ * with similar names (./similar.ts) and "More by", the author's page as the page reads it
+ * (./moreBy.ts), so that the browser asks the service for none of them as it takes the page over;
+ * one that did not come leaves the page to read it, as it did before.
  */
 export async function loadSongPage({ params, url, fetch, setHeaders }: PageEvent) {
   const id = readSongIdParam(params.id);
@@ -85,15 +87,20 @@ export async function loadSongPage({ params, url, fetch, setHeaders }: PageEvent
   const song = read.value.song;
   if (!slugIsCanonical(params.slug, slugOf(song.title)))
     toCanonical(url, songPageOf(song), setHeaders);
-  const [{ default: Page }, author] = await Promise.all([
+  const [{ default: Page }, author, like] = await Promise.all([
     import('$cmp/music/library/SongPage.svelte'),
     readPublic(reader.authors.get(moreByInput(song.author.id)), musicPublicContract.authors.get),
+    readPublic(reader.songs.similar(similarInput(song)), musicPublicContract.songs.similar),
   ]);
   const moreBy: MoreByRead | null =
     author.kind === 'found'
       ? { song: song.id, songs: moreByOf(author.value.songs, song.id) }
       : null;
-  return { rendered: { Page, page: read.value, moreBy } };
+  const similar: SimilarRead | null =
+    like.kind === 'found'
+      ? { song: song.id, songs: similarOf(like.value.songs, read.value) }
+      : null;
+  return { rendered: { Page, page: read.value, moreBy, similar }, inSearch: songInSearch(song) };
 }
 
 /**
@@ -114,7 +121,7 @@ export async function loadAuthorPage({ params, url, fetch, setHeaders }: PageEve
   if (!slugIsCanonical(params.slug, slugOf(author.handle)))
     toCanonical(url, authorPageOf(author), setHeaders);
   const { default: Page } = await import('$cmp/music/profile/AuthorPage.svelte');
-  return { rendered: { Page, page: read.value } };
+  return { rendered: { Page, page: read.value }, inSearch: authorInSearch(author) };
 }
 
 /**

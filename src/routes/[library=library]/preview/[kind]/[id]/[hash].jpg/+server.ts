@@ -17,12 +17,8 @@ import { musicGameOf } from '$lib/music/accountView';
 import { authorInput, musicPublicContract, pagesReader, readPublic } from '$lib/music/publicReads';
 import { authorQueryOf, EMPTY_VIEW } from '$lib/music/library/view';
 import { authorCard, shareCard, songCard } from '$lib/music/library/previewCard';
-import {
-  answerPreview,
-  type CardRead,
-  type PreviewBucket,
-  type PreviewKept,
-} from '$lib/server/previewAnswer';
+import { answerPreview, type CardRead, type PreviewBucket } from '$lib/server/previewAnswer';
+import { keptAnswers } from '$lib/server/keptAnswers';
 import { drawPreview, type ReadStaticFile } from '$lib/server/previewImage';
 import { factsOfSongFile } from '$lib/server/previewShareFacts';
 import { afterAnswer, workerEnv } from '$lib/server/workerEnv';
@@ -32,16 +28,6 @@ export const prerender = false;
 /** A read that gave no value, as an answer takes it. */
 function without(kind: 'not-found' | 'limited' | 'unavailable' | 'off'): CardRead {
   return kind === 'not-found' ? { kind: 'not-found' } : { kind: 'failed' };
-}
-
-/** Cloudflare's cache, where the Worker has one: not on the development server, and without effect at a workers.dev address. */
-function keptAnswers(): PreviewKept | null {
-  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  if (cache === undefined) return null;
-  return {
-    match: (address) => cache.match(new Request(address)),
-    put: (address, answer) => cache.put(new Request(address), answer),
-  };
 }
 
 /** The bucket, each picture under the App's own game: a song for the other game is drawn by either App, each with its name. */
