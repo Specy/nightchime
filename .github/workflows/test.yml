@@ -1,3 +1,7 @@
+# A pull request of Dependabot's runs no tests until a maintainer asks: it can open many at once, and each
+# is a full run. To test one, open its run of this workflow and press "Re-run all jobs" ("Re-run failed
+# jobs" leaves the tests out). The maintainer is then who started the run, though the run still gets none of
+# the secrets. A rebase of Dependabot's makes it wait again.
 name: Test
 on:
   push:
@@ -12,6 +16,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     name: Test
+    if: github.triggering_actor != 'dependabot[bot]'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,3 +42,12 @@ jobs:
         run: pnpm run build:all
       - name: Build (no-root)
         run: pnpm run build:all-no-root
+  # Failing, so that a pull request nobody tested doesn't look like one that passed.
+  waiting:
+    runs-on: ubuntu-latest
+    name: Waiting for a maintainer
+    if: github.triggering_actor == 'dependabot[bot]'
+    steps:
+      - run: |
+          echo '::error title=Not tested yet::To test this pull request, press "Re-run all jobs" on this run.'
+          exit 1
