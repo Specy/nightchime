@@ -20,7 +20,6 @@
   import { MIDIProvider } from '$lib/providers/MIDIProvider';
   import { settingsService } from '$core/Services/SettingsService';
   import { logger } from '$stores/LoggerStore.svelte';
-  import { zenKeyboardStore } from '$stores/ZenKeyboardStore.svelte';
   import { setPageVisited } from '$stores/PageVisitStore.svelte';
   import type { InstrumentName } from '$core/types';
   import type {
@@ -31,6 +30,8 @@
 
   let settings: ZenKeyboardSettingsDataType = $state(ZenKeyboardSettings.data);
   let instrument: Instrument = $state(new Instrument());
+  /** The person's settings are read: until then, as in the prerendered page, no keys are drawn. */
+  let settingsRead = $state(false);
   let isMetronomePlaying = $state(false);
   // Nominal Ids physically held right now (pointer or bound key) — rendered pressed-down.
   // ONE keyboard, ONE coordinate space: this set indexes the keys of the instrument on
@@ -83,27 +84,13 @@
     metronome.bpm = loaded.metronomeBpm.value;
     instrument = new Instrument(loaded.instrument.value, loaded.instrument.settings);
     settings = loaded;
+    settingsRead = true;
     AudioProvider.setReverb(loaded.reverb.value);
     return () => {
       logger.hidePill();
       //the metronome is app-global, so leaving the page has to silence it explicitly
       metronome.stop();
     };
-  });
-
-  $effect(() => {
-    const currentInstrument = instrument;
-    // QUIRK (load-bearing): zenKeyboardStore.setKeyboardLayout does a splice that reads
-    // keyboard.length (for the delete count) and writes to that same $state array in one
-    // call. Svelte auto-tracks any reactive read anywhere in an $effect's call stack, so that
-    // .length read became a tracked dependency of THIS effect too, and the splice's own write
-    // immediately invalidated it - an infinite effect_update_depth_exceeded reschedule loop.
-    // untrack() confines tracking to the explicit `instrument` read above, so this still
-    // reruns whenever `instrument` is reassigned without also tracking setKeyboardLayout's
-    // own internal bookkeeping read.
-    untrack(() => {
-      zenKeyboardStore.setKeyboardLayout(currentInstrument.notes);
-    });
   });
 
   $effect(() => {
@@ -244,7 +231,7 @@
       heldNotes.add(note.id);
       heldNumbers.set(note.id, number);
     }
-    zenKeyboardStore.animateNote(note);
+    note.triggerAnimation();
     //deliberately the NOMINAL: this broadcasts to a connected MIDI device the key that was
     //pressed, which is what it has always sent and what the receiving device is mapped to.
     //A real note-DOWN, with the note-UP sent from the release below rather than a fixed timer,
@@ -301,16 +288,18 @@
     {handleSettingChange}
   />
   <div class="flex-centered">
-    <ZenKeypad
-      {onNoteRelease}
-      {heldNotes}
-      {instrument}
-      {onNoteClick}
-      noteNameType={settings.noteNameType.value}
-      pitch={settings.pitch.value}
-      scale={settings.keyboardSize.value}
-      keySpacing={settings.keyboardSpacing.value}
-      verticalOffset={settings.keyboardYPosition.value}
-    />
+    {#if settingsRead}
+      <ZenKeypad
+        {onNoteRelease}
+        {heldNotes}
+        {instrument}
+        {onNoteClick}
+        noteNameType={settings.noteNameType.value}
+        pitch={settings.pitch.value}
+        scale={settings.keyboardSize.value}
+        keySpacing={settings.keyboardSpacing.value}
+        verticalOffset={settings.keyboardYPosition.value}
+      />
+    {/if}
   </div>
 </AppBackground>
