@@ -9,6 +9,9 @@ minimumReleaseAgeExclude:
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
+  # Wrangler's local runtime pins older ones, which a WebSocket peer can fill the memory of
+  # (GHSA-37g9-w4hg-h9qr). Drop it once wrangler brings 8.23.0 or later itself.
+  ws@8: 8.23.1
 
 # Install scripts run only for those marked true; the machine sets ignore-scripts for everything else.
 allowBuilds:
