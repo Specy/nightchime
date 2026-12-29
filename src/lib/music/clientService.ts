@@ -322,8 +322,8 @@ export function openClientService(
           return got;
         },
         get: (input) => settle(() => client.public.songs.get(input), musicPublicContract.songs.get),
-        similar: (input) =>
-          settle(() => client.public.songs.similar(input), musicPublicContract.songs.similar, {
+        related: (input) =>
+          settle(() => client.public.songs.related(input), musicPublicContract.songs.related, {
             unasked: true,
           }),
         file: (input) =>

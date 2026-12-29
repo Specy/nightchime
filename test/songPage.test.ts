@@ -1696,7 +1696,7 @@ describe('the reads a page opens with', () => {
         expect(get).toHaveBeenCalledWith({id: ids['Moonlit Path']})
     })
 
-    it('draws "More by" the server read with the page at once, and asks the service for it no more once it has started', async () => {
+    it('draws the songs the server read with the page at once, and asks the service for them no more once it has started', async () => {
         harness = await startHarness({signedIn: false})
         const ids = await seed(harness, [{title: 'Moonlit Path'}, {title: 'Starlit Road'}])
         const service = music.service
@@ -1704,11 +1704,11 @@ describe('the reads a page opens with', () => {
         const got = await service.public.songs.get({id: ids['Moonlit Path']})
         const other = await service.public.songs.get({id: ids['Starlit Road']})
         if (!got.ok || !other.ok) throw new Error('the stand-in did not give the songs')
-        const authors = vi.spyOn(service.public.authors, 'get')
+        const reads = vi.spyOn(service.public.songs, 'related')
         // The page hydrates with the server's reads before the App's start code has set the service.
         music.service = null
         openAt(`/library/song/${ids['Moonlit Path']}`)
-        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialMoreBy: {song: ids['Moonlit Path'], songs: [other.value.song]}}}))
+        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialRelated: {song: ids['Moonlit Path'], similar: [], moreBy: [other.value.song]}}}))
         flushSync()
         const moreBy = () => [...target.querySelectorAll('.song-more-by .song-card-title')].map(one => text(one))
         expect(moreBy()).toEqual(['Starlit Road'])
@@ -1716,6 +1716,29 @@ describe('the reads a page opens with', () => {
         flushSync()
         await new Promise(resolve => setTimeout(resolve, 50))
         expect(moreBy()).toEqual(['Starlit Road'])
+        expect(reads).not.toHaveBeenCalled()
+    })
+
+    it('reads the songs it leads to itself, once and in one read, when the server could not', async () => {
+        harness = await startHarness({signedIn: false})
+        const ids = await seed(harness, [{title: 'Moonlit Path'}, {title: 'Moonlit Path (easy)'}, {title: 'Starlit Road'}])
+        const service = music.service
+        if (service === null) throw new Error('the harness started no service')
+        const got = await service.public.songs.get({id: ids['Moonlit Path']})
+        if (!got.ok) throw new Error('the stand-in did not give the song')
+        const reads = vi.spyOn(service.public.songs, 'related')
+        const authors = vi.spyOn(service.public.authors, 'get')
+        // The page hydrates before the App's start code has set the service.
+        music.service = null
+        openAt(`/library/song/${ids['Moonlit Path']}`)
+        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialRelated: null}}))
+        flushSync()
+        music.service = service
+        const titles = (section: string) => [...target.querySelectorAll(`${section} .song-card-title`)].map(one => text(one))
+        await vi.waitFor(() => expect(titles('.song-similar')).toEqual(['Moonlit Path (easy)']))
+        // By the same author, and not said twice.
+        expect(titles('.song-more-by')).toEqual(['Starlit Road'])
+        expect(reads).toHaveBeenCalledOnce()
         expect(authors).not.toHaveBeenCalled()
     })
 })

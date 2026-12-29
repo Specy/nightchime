@@ -23,7 +23,7 @@ export const load: PageLoad = async (event) => {
         const got = await music.service.public.songs.get({ id });
         if (got.ok)
           return {
-            rendered: { page: got.value, moreBy: null, similar: null },
+            rendered: { page: got.value, related: null },
             inSearch: songInSearch(got.value.song),
           };
       } catch {

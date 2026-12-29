@@ -18,8 +18,8 @@ import {
   type AuthorPageInput,
   type LibraryQuery,
   type LibrarySongInput,
+  type RelatedInput,
   type ShareLinkInput,
-  type SimilarInput,
 } from './contract';
 import { MUSIC_PUBLIC_PATH } from './publicReads';
 
@@ -115,10 +115,12 @@ function songInput(json: unknown): LibrarySongInput | null {
   return isRecord(json) && typeof json['id'] === 'string' ? { id: json['id'] } : null;
 }
 
-function similarInput(json: unknown): SimilarInput | null {
-  if (!isRecord(json) || typeof json['title'] !== 'string') return null;
-  const except = json['except'];
-  return { title: json['title'], ...(typeof except === 'string' && { except }) };
+function relatedInput(json: unknown): RelatedInput | null {
+  if (!isRecord(json)) return null;
+  const { id, title, author } = json;
+  return typeof id === 'string' && typeof title === 'string' && typeof author === 'string'
+    ? { id, title, author }
+    : null;
 }
 
 function shareLinkInput(json: unknown): ShareLinkInput | null {
@@ -195,9 +197,9 @@ export async function answerDemoRead(address: URL): Promise<Response> {
       const input = listInput(json);
       return input === null ? refused() : fromAnswer(await service.public.songs.list(input));
     }
-    case 'songs/similar': {
-      const input = similarInput(json);
-      return input === null ? refused() : fromAnswer(await service.public.songs.similar(input));
+    case 'songs/related': {
+      const input = relatedInput(json);
+      return input === null ? refused() : fromAnswer(await service.public.songs.related(input));
     }
     // The service reads every song for a sitemap; the demo's few fit one page of the library.
     case 'songs/sitemap': {

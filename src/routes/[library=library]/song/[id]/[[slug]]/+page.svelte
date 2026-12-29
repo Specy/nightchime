@@ -33,8 +33,7 @@
   <DefaultPage scroll songsMenu>
     <SongPage
       initial={data.rendered?.page ?? null}
-      initialMoreBy={data.rendered?.moreBy ?? null}
-      initialSimilar={data.rendered?.similar ?? null}
+      initialRelated={data.rendered?.related ?? null}
     />
     <LibraryFooter />
   </DefaultPage>

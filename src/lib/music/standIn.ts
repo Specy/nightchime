@@ -77,6 +77,7 @@ import {
   PUBLISHED_KINDS,
   REMIXES_SHOWN,
   SIMILAR_SHOWN,
+  MORE_BY_SHOWN,
   REPORT_NOTE_MAX,
   REVIEW_AVERAGE_MIN,
   REVIEW_SCORES,
@@ -1828,24 +1829,34 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
         },
         // The server compares titles word by word, weighed by how many songs have each word
         // (reading/similar.ts); here, one title inside the other is enough.
-        async similar({ title, except }) {
-          const stop = gate('public.songs.similar');
+        async related({ id, title, author }) {
+          const stop = gate('public.songs.related');
           if (stop !== null) return { ok: false, error: stop };
           const asked = searchable(title);
-          const alike = inOrder(
-            [...songs.values()].filter((song) => {
+          const original = songs.get(id)?.remixOf ?? null;
+          const others = inOrder(
+            [...songs.values()].filter((song) => song.id !== id && shown(song)),
+            'best'
+          ).map(({ song }) => song);
+          const similar = others
+            .filter((song) => {
               const other = searchable(song.title);
               return (
-                song.id !== except &&
-                shown(song) &&
+                song.id !== original &&
+                song.remixOf !== id &&
                 (other.includes(asked) || asked.includes(other))
               );
-            }),
-            'best'
-          );
+            })
+            .slice(0, SIMILAR_SHOWN);
+          const moreBy = authorShown(author)
+            ? others.filter((song) => song.owner === author && !similar.includes(song))
+            : [];
           return {
             ok: true,
-            value: { songs: alike.slice(0, SIMILAR_SHOWN).map(({ song }) => librarySongOf(song)) },
+            value: {
+              similar: similar.map(librarySongOf),
+              moreBy: moreBy.slice(0, MORE_BY_SHOWN).map(librarySongOf),
+            },
           };
         },
         async file(input) {
