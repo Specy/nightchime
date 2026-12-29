@@ -12,6 +12,7 @@ import {
 import type { ReportCode } from '@specy/specy-client/events';
 import { errorEvents } from '$lib/telemetry/errorReports';
 import { BUILD_NUMBER } from '$lib/telemetry/config';
+import { hushNoise } from '$lib/telemetry/reportNoise';
 import { currentScreen } from '$lib/telemetry/screen';
 import { moveOldLogs } from './oldErrorLogs';
 
@@ -21,6 +22,7 @@ import { moveOldLogs } from './oldErrorLogs';
  *
  * - It hears the window's uncaught errors and unhandled rejections, and console.error outside
  *   localhost (on localhost the console stays the browser's own, for development).
+ * - What a browser reports that says nothing of the App is kept out: $lib/telemetry/reportNoise.
  * - The App's own sources call `capture`: an error toast (LoggerStore.error) and a song sync could
  *   not save or a start that stalls (SyncStore), each with the i18n key of what the person was shown
  *   ($i18n/keyOf), never the text rendered from it.
@@ -99,6 +101,7 @@ class LogsStore {
   /** The entries as the /error page shows them. */
   logs: readonly Log[] = $derived(this.entries.map(logOf));
   #log: ErrorLog;
+  #stopHush: () => void = () => {};
   #listeners = new Set<(code: ReportCode) => void>();
 
   constructor() {
@@ -117,6 +120,7 @@ class LogsStore {
         this.#show(entries);
       },
     };
+    if (browser) this.#stopHush = hushNoise(window);
     const log = createErrorLog({
       build: BUILD_NUMBER,
       events: errorEvents,
@@ -180,6 +184,7 @@ class LogsStore {
   /** Starts the error log again, as a page load would, with what the device keeps: for the tests. */
   restart() {
     this.#log.stop();
+    this.#stopHush();
     this.#log = this.#create();
   }
 

@@ -8,11 +8,16 @@
  * the request ID of the call it came from where the failure was tagged with one (./requestIds.ts,
  * withRequestId), and never the visit ID; an error entry never keeps the request ID.
  *
+ * Some are not sent, whichever way the log heard them: noise that tells nothing of the App, and the
+ * network's failures while the page is hidden (./reportNoise.ts). They spend none of the five, and
+ * the same failure met again with the page in view is sent.
+ *
  * The code a report gives back is what the person can quote: the /error page shows it beside the
  * error, and an error toast shown at the same moment shows it too (logsStore.recentCode, onCode).
  */
 import type { ReportCode, ReportSnapshot } from '@specy/specy-client/events';
 import { report, snapshot } from './index';
+import { isNoise, lostWhileHidden } from './reportNoise';
 import { requestIdOf } from './requestIds';
 
 /** How long after a report a toast shown counts as showing that error (logsStore.recentCode). */
@@ -21,6 +26,7 @@ export const REPORT_TOAST_MS = 1500;
 /** The events client as the error log reads it: the Collector's, once telemetry has started; none before. */
 export const errorEvents = {
   report(failure: unknown, context: { readonly requestId?: string } = {}): ReportCode | null {
+    if (isNoise(failure) || lostWhileHidden(failure)) return null;
     const requestId = context.requestId ?? requestIdOf(failure);
     return report(failure, requestId === undefined ? undefined : { requestId });
   },
