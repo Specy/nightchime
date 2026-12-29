@@ -47,6 +47,8 @@ import type {
   SongReceipts,
   SongReceiptsInput,
   SongVersions,
+  RelatedInput,
+  RelatedSongs,
   SongVersionsInput,
 } from './contract';
 
@@ -216,7 +218,8 @@ export interface MusicAppService extends MusicService {
     readonly songs: {
       list(input: LibraryQuery): Promise<Answer<LibraryPage, 'CURSOR_NOT_VALID'>>;
       get(input: LibrarySongInput): Promise<Answer<LibrarySongPage, 'PUBLISHED_SONG_NOT_FOUND'>>;
-      /** The file at the version a list or page named. */
+      /** The songs a song's page leads to: those with similar names, and more by its author. */
+      related(input: RelatedInput): Promise<Answer<RelatedSongs>>;
       /**
        * The file at the version a list or page named, carrying the Reader Pass [0042]: read it with
        * readerPasses.readFile (./library/readerPass.ts), which carries and renews the pass.

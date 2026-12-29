@@ -7,7 +7,7 @@
  */
 import { complexity, keyboardFit, readSong, songFacts } from '@specy/song-format';
 import type { SerializedSong } from '$core/Songs/Song.svelte';
-import { GAMES, PUBLISHED_KINDS, type PublishedFacts } from '../contract';
+import { FITS_ONE_KEYBOARD_FROM, GAMES, PUBLISHED_KINDS, type PublishedFacts } from '../contract';
 import { publishedCopyOf } from './publish.svelte';
 
 /**
@@ -23,6 +23,7 @@ export function workedOutFacts(song: SerializedSong): PublishedFacts | null {
   const kind = PUBLISHED_KINDS.find((published) => published === facts.kind);
   const game = GAMES.find((known) => known === read.game);
   if (kind === undefined || game === undefined) return null;
+  const fit = keyboardFit(read.song);
   return {
     game,
     kind,
@@ -31,6 +32,7 @@ export function workedOutFacts(song: SerializedSong): PublishedFacts | null {
     noteCount: facts.noteCount,
     bpm: facts.bpm,
     complexity: complexity(read.song).level,
-    keyboardFit: keyboardFit(read.song).percent,
+    keyboardFit: fit.percent,
+    fitOn: fit.percent >= FITS_ONE_KEYBOARD_FROM ? fit.instrument : null,
   };
 }

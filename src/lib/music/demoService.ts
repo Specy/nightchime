@@ -164,6 +164,9 @@ const TITLES = [
   '月光小夜曲',
   'Canção do Mar',
   'Pequeña Luz',
+  // Versions of the first, for the songs with similar names on its page.
+  'Starfall Overture (short version)',
+  'Starfall Overture, easy',
 ];
 
 const ARTISTS = ['Some Artist', 'The Night Orchestra', 'Folk tune', null, 'Unknown', null];

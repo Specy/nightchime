@@ -88,7 +88,6 @@
   import { emit } from '$lib/telemetry';
   import type { ListenRequest } from '$stores/ListenStore.svelte';
   import {
-    FITS_ONE_KEYBOARD_FROM,
     SONG_CATEGORIES,
     type LibrarySong,
     type LibrarySongPage,
@@ -128,7 +127,7 @@
   } from '$lib/music/library/songActions';
   import { songTime } from '$lib/music/listen/time';
   import { EMPTY_VIEW, libraryAddress, readSearch } from '$lib/music/library/view';
-  import { moreByInput, moreByOf, type MoreByRead } from '$lib/music/library/moreBy';
+  import { relatedInput, type RelatedRead } from '$lib/music/library/related';
   import { language, t, tInstrument } from '$i18n/binding.svelte';
 
   type Shown =
@@ -154,19 +153,19 @@
    */
   let {
     initial = null,
-    initialMoreBy = null,
+    initialRelated = null,
   }: {
     /**
      * The song read for the page before it shows: by the server that rendered it, or by the route's
      * load as the page is opened inside the App. Each is shown in place of a read of its own, once.
      */
     initial?: LibrarySongPage | null;
-    /** "More by", read by the server with the song (../../../music/library/moreBy.ts). */
-    initialMoreBy?: MoreByRead | null;
+    /** The songs the page leads to, read by the server with the song (../../../music/library/related.ts). */
+    initialRelated?: RelatedRead | null;
   } = $props();
   /** The last `initial` shown: a song opened afterwards from another song's page brings its own. */
   let initialTaken: LibrarySongPage | null = null;
-  let initialMoreByTaken = false;
+  let initialRelatedTaken = false;
 
   const id = $derived(readSongIdParam(page.params.id));
   /** Raised to read the song again: "Try again", back online. */
@@ -220,9 +219,8 @@
             app: game.display.name,
           })
   );
-  /** The song's ID and its author's, which stay as they are when its figures are read again. */
+  /** The song's ID, which stays as it is when its figures are read again. */
   const songId = $derived(song?.id ?? null);
-  const authorId = $derived(song?.author.id ?? null);
 
   /** Whether there is a connection, as the browser last said. */
   // On the server (Node's and the Worker's navigator have no onLine) it is online.
@@ -317,8 +315,6 @@
     readonly song: ReturnType<typeof songOfFile>;
     /** Undefined while it is still worked out from the file; null where it cannot be. */
     readonly complexity: ComplexityBreakdownData | null | undefined;
-    /** The instrument that has a key for every note of the file; null while unknown, or for none. */
-    readonly fitOn: string | null;
     readonly seen: { readonly at: number; readonly owner: Owner | undefined } | null;
     readonly keptFor: Owner;
     readonly failed: boolean;
@@ -334,15 +330,16 @@
       : null
   );
   /**
-   * "More by" of the song it names, as last read: shown while that song is the page's, and kept
-   * while it is read again. Drawn at first with the page the server rendered, before the service is
-   * there to read it.
+   * The songs with similar names and "More by" of the song they name, as last read: shown while that
+   * song is the page's, and kept while they are read again. Drawn at first with the page the server
+   * rendered, before the service is there to read them.
    */
-  let moreBy = $state.raw<MoreByRead | null>(
+  let related = $state.raw<RelatedRead | null>(
     untrack(() =>
-      initialMoreBy !== null && initial?.song.id === initialMoreBy.song ? initialMoreBy : null
+      initialRelated !== null && initial?.song.id === initialRelated.song ? initialRelated : null
     )
   );
+  const relatedShown = $derived(related !== null && related.song === songId ? related : null);
   /** Whether the page's song was read from its file, now or kept: it can be listened to offline. */
   const fileHere = $derived(sheetShown !== null && sheetShown.song !== null);
   /** The person's own song for this one, as last looked for (ownSongsFor): null for none. */
@@ -468,13 +465,15 @@
     untrack(() => void readSheet(of));
   });
 
-  // "More by", from the author's page.
+  // The songs the page leads to, once for the song, and again as its page is asked for again; not when
+  // only its figures are read again.
   $effect(() => {
-    const author = authorId;
     const of = songId;
     const asked = request;
-    if (author === null || of === null) return;
-    untrack(() => void readMoreBy(author, of, asked));
+    if (of === null) return;
+    untrack(() => {
+      if (song !== null) void readRelated(song, asked);
+    });
   });
 
   // The person's own song that remembers being published as this one, when it is on this device:
@@ -562,7 +561,6 @@
         key,
         song: null,
         complexity: null,
-        fitOn: null,
         seen: null,
         keptFor: null,
         failed: got.error !== null,
@@ -578,42 +576,35 @@
       failed: false,
     };
     // Publish the sheet immediately so SongSheet and offline Play are never blocked on Complexity.
-    sheet = { ...baseSheet, complexity: undefined, fitOn: null };
+    sheet = { ...baseSheet, complexity: undefined };
 
     let complexity: ComplexityBreakdownData | null = null;
-    let fitOn: string | null = null;
     try {
-      const [{ complexityFromRaw }, { keyboardFitFromRaw }] = await Promise.all([
-        import('@specy/song-format/complexity'),
-        import('@specy/song-format/keyboardFit'),
-      ]);
+      const { complexityFromRaw } = await import('@specy/song-format/complexity');
       complexity = complexityFromRaw(got.song)?.breakdown ?? null;
-      // Named only for a song that fits whole, as the fact beside it says of the song.
-      const fit = keyboardFitFromRaw(got.song);
-      if (fit !== null && fit.percent >= FITS_ONE_KEYBOARD_FROM) fitOn = fit.instrument;
     } catch {
       // Keep the sheet rendered without a breakdown if the dynamic Complexity module fails to load.
     }
     if (!alive || req !== sheetRequest || song === null || listenKeyOf(song) !== key) return;
     // Null too: the breakdown's place, held until now, is given up.
-    sheet = { ...baseSheet, complexity, fitOn };
+    sheet = { ...baseSheet, complexity };
   }
 
-  async function readMoreBy(author: string, of: string, asked: number) {
+  async function readRelated(of: LibrarySong, asked: number) {
     const service = music.service;
     if (service === null) return;
     // What the server read with the page, taken in place of a read of its own, once.
-    if (!initialMoreByTaken && initialMoreBy !== null && initialMoreBy.song === of) {
-      initialMoreByTaken = true;
-      if (moreBy?.song !== of) moreBy = initialMoreBy;
+    if (!initialRelatedTaken && initialRelated !== null && initialRelated.song === of.id) {
+      initialRelatedTaken = true;
+      if (related?.song !== of.id) related = initialRelated;
       return;
     }
     try {
-      const got = await service.public.authors.get(moreByInput(author));
-      if (!alive || asked !== request) return;
-      moreBy = { song: of, songs: got.ok ? moreByOf(got.value.songs, of) : [] };
+      const got = await service.public.songs.related(relatedInput(of));
+      if (!alive || asked !== request || !got.ok) return;
+      related = { song: of.id, ...got.value };
     } catch (error) {
-      console.error("library: the author's songs were not read", error);
+      console.error('library: the songs the page leads to were not read', error);
     }
   }
 
@@ -1031,7 +1022,7 @@
               <ComplexityMark level={song.facts.complexity} tooltip={false} labelled />
             </FactPill>
             <FactPill>
-              <PlayableMark fit={song.facts.keyboardFit} instrument={sheetShown?.fitOn ?? null} />
+              <PlayableMark fit={song.facts.keyboardFit} instrument={song.facts.fitOn} />
             </FactPill>
             <FactPill>
               <IconClock aria-hidden="true" />
@@ -1215,7 +1206,13 @@
           {@render cards(view.remixes.songs, 'song-made-from-title')}
         </section>
       {/if}
-      {#if moreBy !== null && moreBy.song === songId && moreBy.songs.length > 0}
+      {#if relatedShown !== null && relatedShown.similar.length > 0}
+        <section class={['song-section', 'song-similar']} aria-labelledby="song-similar-title">
+          <SectionHeading id="song-similar-title" title={t('library_song:similar')} />
+          {@render cards(relatedShown.similar, 'song-similar-title')}
+        </section>
+      {/if}
+      {#if relatedShown !== null && relatedShown.moreBy.length > 0}
         <section class={['song-section', 'song-more-by']} aria-labelledby="song-more-by-title">
           <SectionHeading
             id="song-more-by-title"
@@ -1223,7 +1220,7 @@
             seeAll={{ href: authorPageOf(song.author) }}
             seeAllLabel={t('profile:view_profile')}
           />
-          {@render cards(moreBy.songs, 'song-more-by-title')}
+          {@render cards(relatedShown.moreBy, 'song-more-by-title')}
         </section>
       {/if}
     </div>

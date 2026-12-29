@@ -2522,6 +2522,8 @@ export const i18n_en = {
     made_from_this: 'Remixes',
     // number is how many such songs there are in all.
     show_all: 'Show all ({{number}})',
+    // The heading over other versions of the song: songs whose titles are like this one's.
+    similar: 'Songs with similar names',
     // name is the name of the person who published the song.
     more_by: 'More by {{name}}',
     // The song's notes, drawn as the Sheet Visualizer draws them.

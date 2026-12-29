@@ -392,11 +392,12 @@ export class Instrument {
           note.pitched
         );
       }
-      if (type === 'ABC') return layout.abc[slot];
-      if (type === '1 2 3') return layout.number[slot];
+      // A button past the Label Set's end has no label: '' as the lookups that throw give below.
+      if (type === 'ABC') return layout.abc[slot] ?? '';
+      if (type === '1 2 3') return layout.number[slot] ?? '';
       if (type === 'No Text') return '';
-      if (type === 'Playstation') return layout.playstation[slot];
-      if (type === 'Switch') return layout.switch[slot];
+      if (type === 'Playstation') return layout.playstation[slot] ?? '';
+      if (type === 'Switch') return layout.switch[slot] ?? '';
     } catch {
       // QUIRK: intentionally silent - swallows any index/lookup error without logging.
     }

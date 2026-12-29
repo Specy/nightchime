@@ -2,8 +2,9 @@
   /**
    * Whether one person can play a Published Song whole on one instrument, as one of its facts
    * inside a FactPill (a song's page, Publish): its Keyboard Fit read against the Contract's
-   * FITS_ONE_KEYBOARD_FROM. `instrument` names the instrument that has a key for every note, once
-   * the song's file is read; left out, the fact says "one instrument".
+   * FITS_ONE_KEYBOARD_FROM. `instrument` names the instrument that has a key for every note, as the
+   * song's facts give it; left out, the fact says "one instrument". Never worked out once the page is
+   * drawn: the fact would change its words, and move those after it, as the page is read.
    */
   import IconCircleCheck from '~icons/fa6-solid/circle-check';
   import IconPeopleGroup from '~icons/fa6-solid/people-group';

@@ -1882,6 +1882,7 @@
     "offline": "오프라인 상태입니다.",
     "made_from_this": "이 노래로 만든 노래",
     "show_all": "모두 보기({{number}})",
+    "similar": "이름이 비슷한 노래",
     "more_by": "{{name}} 님의 다른 노래",
     "sheet": "악보",
     "show_whole_sheet": "악보 전체 보기",

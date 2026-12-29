@@ -21,3 +21,5 @@ Disallow: /library
 # Absolute by spec. Always the game's canonical origin, never the deployed one: the
 # subpath and beta builds serve these same pages and point crawlers back here too.
 Sitemap: https://genshin-music.specy.app/sitemap.xml
+# The Song Library's songs of this game, listed from the library as it is now.
+Sitemap: https://genshin-music.specy.app/library/sitemap.xml

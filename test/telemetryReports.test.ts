@@ -114,6 +114,87 @@ describe('the error log', () => {
         ])
     })
 
+    describe('what a browser reports that says nothing of the App ($lib/telemetry/reportNoise)', () => {
+        const extension = (...frames: string[]) => Object.assign(new TypeError("reading 'M_ID'"), {
+            stack: ["TypeError: reading 'M_ID'", ...frames].join('\n'),
+        })
+        const FOREIGN = '    at b (chrome-extension://abcdefghijklmnop/content.js:1:20)'
+        const OURS = '    at play (https://sky-music.specy.app/_app/immutable/chunks/a.js:1:20)'
+        const goingAway = () =>
+            new DOMException('Promise was rejected because the browsing context is going away', 'AbortError')
+        const thrown = (error: unknown, message = '') => new ErrorEvent('error', {error, message})
+        const rejected = (reason: unknown) => Object.assign(new Event('unhandledrejection'), {reason})
+
+        it.each<[string, () => Event]>([
+            ['a resize loop', () => thrown(null, 'ResizeObserver loop completed with undelivered notifications.')],
+            ['a resize loop, as older browsers say it', () => thrown(null, 'ResizeObserver loop limit exceeded')],
+            ["another site's script", () => thrown(null, 'Script error.')],
+            ['a page going away', () => rejected(goingAway())],
+            ['an extension', () => thrown(extension(FOREIGN, FOREIGN))],
+            ['an extension, in a promise', () => rejected(extension(FOREIGN))],
+        ])('neither keeps nor sends %s', (_name, event) => {
+            const {sent, fake} = reporter()
+            setSinks([], fake)
+            window.dispatchEvent(event())
+            expect(logsStore.logs).toEqual([])
+            expect(sent).toEqual([])
+        })
+
+        it.each<[string, unknown]>([
+            ['a resize loop', 'ResizeObserver loop completed with undelivered notifications.'],
+            ['a page going away', goingAway()],
+        ])('does not send %s that the App itself logged', (_name, failure) => {
+            const {sent, fake} = reporter()
+            setSinks([], fake)
+            expect(logsStore.capture(failure)).toBeNull()
+            expect(sent).toEqual([])
+        })
+
+        it.each<[string, () => Error]>([
+            ['an error that names ResizeObserver', () => new TypeError('ResizeObserver is not a constructor')],
+            ["an extension's error that passed through the App's code", () => extension(FOREIGN, OURS)],
+            ['an error with no stack', () => Object.assign(new Error('lost'), {stack: ''})],
+            ['an aborted call', () => new DOMException('The user aborted a request.', 'AbortError')],
+        ])('sends %s', (_name, error) => {
+            const {sent, fake} = reporter()
+            setSinks([], fake)
+            window.dispatchEvent(thrown(error()))
+            expect(sent).toHaveLength(1)
+        })
+    })
+
+    describe("the network's failures while the page is hidden", () => {
+        const look = (state: DocumentVisibilityState) =>
+            vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+
+        it.each([
+            'Failed to fetch',
+            'Load failed',
+            'NetworkError when attempting to fetch resource.',
+            'Importing a module script failed.',
+            'Failed to fetch dynamically imported module: https://sky-music.specy.app/_app/immutable/nodes/3.js',
+            'Unable to preload CSS for https://sky-music.specy.app/_app/immutable/assets/Switch.css',
+        ])('are kept and not sent, and sent once met with the page in view: %s', (message) => {
+            const {sent, fake} = reporter()
+            setSinks([], fake)
+            look('hidden')
+            expect(logsStore.capture(new TypeError(message))).toBeNull()
+            expect(logsStore.logs).toHaveLength(1)
+            expect(sent).toEqual([])
+            look('visible')
+            expect(logsStore.capture(new TypeError(message))).toBe(code(1))
+            expect(sent).toHaveLength(1)
+        })
+
+        it('are the only ones held back: any other error of a hidden page is sent', () => {
+            const {sent, fake} = reporter()
+            setSinks([], fake)
+            look('hidden')
+            logsStore.capture(new TypeError('Cannot read properties of undefined'))
+            expect(sent).toHaveLength(1)
+        })
+    })
+
     it('cleans each error as it is taken: no query, ID or quoted name', () => {
         logsStore.capture(new Error('Could not open "Love letter to Anna" from /shared/Ab3dEf_hIjKlMnOpQrStUv?x=1'))
         const [entry] = logsStore.entries

@@ -1882,6 +1882,7 @@
     "offline": "您处于离线状态。",
     "made_from_this": "由这首歌曲改编",
     "show_all": "全部显示（{{number}}）",
+    "similar": "名称相似的歌曲",
     "more_by": "{{name}} 的更多歌曲",
     "sheet": "乐谱",
     "show_whole_sheet": "显示完整乐谱",

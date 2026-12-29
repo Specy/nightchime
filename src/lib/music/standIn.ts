@@ -76,6 +76,8 @@ import {
   PUBLISHED_DESCRIPTION_MAX,
   PUBLISHED_KINDS,
   REMIXES_SHOWN,
+  SIMILAR_SHOWN,
+  MORE_BY_SHOWN,
   REPORT_NOTE_MAX,
   REVIEW_AVERAGE_MIN,
   REVIEW_SCORES,
@@ -963,6 +965,7 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
     if (!read.ok) return { ok: false, error: { code: 'NOT_A_SONG', reason: read.reason } };
     const facts = songFacts(read.song);
     const kind = PUBLISHED_KINDS.find((published) => published === facts.kind);
+    const fit = read.song.type === 'vsrg' ? null : keyboardFit(read.song);
     return {
       ok: true,
       read: {
@@ -980,7 +983,9 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
                 bpm: facts.bpm,
                 complexity: complexity(read.song).level,
                 // A chart has none, and is not published: its kind is none of the published ones.
-                keyboardFit: read.song.type === 'vsrg' ? 0 : keyboardFit(read.song).percent,
+                keyboardFit: fit?.percent ?? 0,
+                fitOn:
+                  fit !== null && fit.percent >= FITS_ONE_KEYBOARD_FROM ? fit.instrument : null,
               },
         fingerprint: await notesFingerprint(read.song),
         // A Last Editor counts with it: the library's own files name nobody it did not sign for.
@@ -1819,6 +1824,38 @@ export function musicAppStandIn(options: MusicStandInOptions): MusicAppStandIn {
                 songs: remixes.slice(0, REMIXES_SHOWN).map((remix) => librarySongOf(remix.song)),
                 count: remixes.length,
               },
+            },
+          };
+        },
+        // The server compares titles word by word, weighed by how many songs have each word
+        // (reading/similar.ts); here, one title inside the other is enough.
+        async related({ id, title, author }) {
+          const stop = gate('public.songs.related');
+          if (stop !== null) return { ok: false, error: stop };
+          const asked = searchable(title);
+          const original = songs.get(id)?.remixOf ?? null;
+          const others = inOrder(
+            [...songs.values()].filter((song) => song.id !== id && shown(song)),
+            'best'
+          ).map(({ song }) => song);
+          const similar = others
+            .filter((song) => {
+              const other = searchable(song.title);
+              return (
+                song.id !== original &&
+                song.remixOf !== id &&
+                (other.includes(asked) || asked.includes(other))
+              );
+            })
+            .slice(0, SIMILAR_SHOWN);
+          const moreBy = authorShown(author)
+            ? others.filter((song) => song.owner === author && !similar.includes(song))
+            : [];
+          return {
+            ok: true,
+            value: {
+              similar: similar.map(librarySongOf),
+              moreBy: moreBy.slice(0, MORE_BY_SHOWN).map(librarySongOf),
             },
           };
         },

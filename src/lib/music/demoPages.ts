@@ -12,11 +12,13 @@ import {
   GAMES,
   LENGTH_RANGES,
   LIBRARY_ORDERS,
+  LIBRARY_PAGE_MAX,
   PUBLISHED_KINDS,
   SONG_CATEGORIES,
   type AuthorPageInput,
   type LibraryQuery,
   type LibrarySongInput,
+  type RelatedInput,
   type ShareLinkInput,
 } from './contract';
 import { MUSIC_PUBLIC_PATH } from './publicReads';
@@ -113,6 +115,14 @@ function songInput(json: unknown): LibrarySongInput | null {
   return isRecord(json) && typeof json['id'] === 'string' ? { id: json['id'] } : null;
 }
 
+function relatedInput(json: unknown): RelatedInput | null {
+  if (!isRecord(json)) return null;
+  const { id, title, author } = json;
+  return typeof id === 'string' && typeof title === 'string' && typeof author === 'string'
+    ? { id, title, author }
+    : null;
+}
+
 function shareLinkInput(json: unknown): ShareLinkInput | null {
   return isRecord(json) && typeof json['id'] === 'string' ? { id: json['id'] } : null;
 }
@@ -186,6 +196,19 @@ export async function answerDemoRead(address: URL): Promise<Response> {
     case 'songs/list': {
       const input = listInput(json);
       return input === null ? refused() : fromAnswer(await service.public.songs.list(input));
+    }
+    case 'songs/related': {
+      const input = relatedInput(json);
+      return input === null ? refused() : fromAnswer(await service.public.songs.related(input));
+    }
+    // The service reads every song for a sitemap; the demo's few fit one page of the library.
+    case 'songs/sitemap': {
+      const input = listInput(json);
+      if (input === null) return refused();
+      const got = await service.public.songs.list({ game: input.game, limit: LIBRARY_PAGE_MAX });
+      if (!got.ok) return fromAnswer(got);
+      const songs = got.value.songs.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+      return fromAnswer({ ok: true, value: { songs, next: null } });
     }
     case 'authors/get': {
       const input = authorInput(json);

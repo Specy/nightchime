@@ -76,6 +76,8 @@ export {
   LIBRARY_INSTRUMENTS_MAX,
   INSTRUMENT_NAME_MAX,
   REMIXES_SHOWN,
+  SIMILAR_SHOWN,
+  MORE_BY_SHOWN,
   PUBLISHED_VERSIONS_MAX,
   RECEIPTS_MAX,
   HANDLE_MARK,
@@ -196,6 +198,9 @@ export type LibraryQuery = Of<typeof Contract.LibraryQuery>;
 export type LibrarySongPage = Of<typeof Contract.LibrarySongPage>;
 export type AuthorPage = Of<typeof Contract.AuthorPage>;
 export type LibrarySongInput = Of<typeof Contract.LibrarySongInput>;
+/** The song whose page leads to others, with its title and its author. */
+export type RelatedInput = Of<typeof Contract.RelatedInput>;
+export type RelatedSongs = Of<typeof Contract.RelatedSongs>;
 /**
  * The file at the version a list or page named, with the Reader Pass (`library.readerPass`) the
  * read carries [0042], inside its `data` like the rest of its input, so that the read stays a plain

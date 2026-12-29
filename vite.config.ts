@@ -123,7 +123,8 @@ const startupPhases: Plugin = {
 // App's own code in it is kept. Kit builds the service worker after the client, in the same build,
 // so the list is complete when the worker reads it; the development server's worker gets none.
 const OFFLINE_LEFT_OUT = 'virtual:offline-left-out';
-const AUDIO_TO_MIDI_LIBRARY = /[\\/]node_modules[\\/].*@spotify[\\/]basic-pitch[\\/]/;
+const AUDIO_TO_MIDI_LIBRARY =
+  /[\\/]node_modules[\\/].*(?:@spotify[\\/]basic-pitch|@tensorflow[\\/]tfjs[^\\/]*)[\\/]/;
 const offlineLeftOut: string[] = [];
 const offlineLeftOutFiles: Plugin = {
   name: 'offline-left-out',

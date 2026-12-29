@@ -1297,7 +1297,9 @@
               <div class="publish-chips-row">
                 <FactPill>{t(`library:kind_${facts.kind}`)}</FactPill>
                 <FactPill><ComplexityMark level={facts.complexity} labelled /></FactPill>
-                <FactPill><PlayableMark fit={facts.keyboardFit} /></FactPill>
+                <FactPill
+                  ><PlayableMark fit={facts.keyboardFit} instrument={facts.fitOn} /></FactPill
+                >
                 <FactPill>
                   <IconClock aria-hidden="true" />
                   <span aria-label={t('library:length_of', { time })}>{time}</span>

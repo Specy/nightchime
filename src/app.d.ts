@@ -32,7 +32,13 @@ declare global {
       /** The language the page is rendered in (src/hooks.server.ts, $i18n/renderLanguage.ts). */
       lang: import('$i18n/i18n').AppLanguage;
     }
-    // interface PageData {}
+    interface PageData {
+      /**
+       * What a page's load tells search engines of it, where its address alone does not say it
+       * (src/lib/music/library/inSearch.ts); RootMetadata writes it in the page's head.
+       */
+      inSearch?: import('$lib/music/library/inSearch').PageInSearch;
+    }
     interface PageState {
       /**
        * The song the Player opens when this navigation arrives, handed to it by the Song Library

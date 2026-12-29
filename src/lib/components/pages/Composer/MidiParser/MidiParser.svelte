@@ -4,6 +4,7 @@
   import { BASE_LAYER_LIMIT } from '$core/sharedConfig';
   import type { Pitch } from '$lib/games/types';
   import { basicPitchLoader } from '$lib/audio/BasicPitchLoader';
+  import { detectNotes } from '$lib/audio/noteDetection';
   import { logger } from '$stores/LoggerStore.svelte';
   import { ThemeProvider } from '$core/theme/ThemeProvider.svelte';
   import { ComposedSong } from '$core/Songs/ComposedSong.svelte';
@@ -272,37 +273,29 @@
     if (!warnedOfExperimental)
       logger.warn(t('toast:experimental'), t('composer:midi_parser.audio_conversion_warning'));
     warnedOfExperimental = true;
-    const frames: number[][] = [];
-    const onsets: number[][] = [];
-    const model = asset('assets/audio-midi-model.json');
     logger.showPill(`${t('composer:midi_parser.detecting_notes')}...`, { spinner: true });
-    const { BasicPitch, noteFramesToTime, outputToNotesPoly } = await basicPitchLoader();
+    const library = await basicPitchLoader();
     if (!ownsFileRequest(generation)) return false;
-    const basicPitch = new BasicPitch(model);
-    const mono = audio.getChannelData(0);
-    await basicPitch.evaluateModel(
-      mono,
-      (f, o) => {
-        if (!ownsFileRequest(generation)) return;
-        frames.push(...f);
-        onsets.push(...o);
-      },
-      (progress) => {
+    const { noteFramesToTime, outputToNotesPoly } = library;
+    const detected = await detectNotes(library, asset('assets/audio-midi-model.json'), {
+      samples: audio.getChannelData(0),
+      onProgress: (progress) => {
         if (!ownsFileRequest(generation)) return;
         logger.showPill(
           `${t('composer:midi_parser.detecting_notes')}: ${Math.floor(progress * 100)}%...`,
           { spinner: true }
         );
-      }
-    );
-    if (!ownsFileRequest(generation)) return false;
+      },
+      wanted: () => ownsFileRequest(generation),
+    });
+    if (detected === null || !ownsFileRequest(generation)) return false;
     logger.showPill(t('composer:midi_parser.converting_audio_to_midi'), { spinner: true });
     await delay(300);
     if (!ownsFileRequest(generation)) return false;
     const notes = noteFramesToTime(
       outputToNotesPoly(
-        frames, //frames
-        onsets, //onsets
+        detected.frames, //frames
+        detected.onsets, //onsets
         0.5, //onsetThreshold
         0.3, //frameThreshold
         11, //minimumDuration

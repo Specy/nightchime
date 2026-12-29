@@ -1882,6 +1882,7 @@
     "offline": "オフラインです。",
     "made_from_this": "この曲から作られた曲",
     "show_all": "すべて表示（{{number}}）",
+    "similar": "似た名前の曲",
     "more_by": "{{name}}の他の曲",
     "sheet": "楽譜",
     "show_whole_sheet": "楽譜をすべて表示",

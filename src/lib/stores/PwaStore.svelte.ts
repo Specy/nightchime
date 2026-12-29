@@ -32,24 +32,17 @@ class PwaStore {
     // @ts-expect-error beforeinstallprompt not in Window type definitions
     window.removeEventListener('beforeinstallprompt', this.onInstallPrompt);
   };
+  /** Asks the browser to install the App. False when the person says no, or the browser cannot ask. */
   install = async (): Promise<boolean> => {
-    return new Promise((res, rej) => {
-      const event = this.state.installEvent;
-      if (!event) return rej('Install not promptable');
-      event.prompt();
-      emit('pwa.install.prompted');
-      event.userChoice.then((choice) => {
-        emit(choice.outcome === 'accepted' ? 'pwa.install.accepted' : 'pwa.install.dismissed');
-        if (choice.outcome === 'accepted') {
-          console.warn('User accepted the A2HS prompt');
-          this.setState({ installEvent: null });
-          res(true);
-        } else {
-          rej('User dismissed the A2HS prompt');
-          console.warn('User dismissed the A2HS prompt');
-        }
-      });
-    });
+    const event = this.state.installEvent;
+    if (!event) return false;
+    event.prompt();
+    emit('pwa.install.prompted');
+    const { outcome } = await event.userChoice;
+    emit(outcome === 'accepted' ? 'pwa.install.accepted' : 'pwa.install.dismissed');
+    if (outcome !== 'accepted') return false;
+    this.setState({ installEvent: null });
+    return true;
   };
   setState = (state: Partial<PwaStoreState>) => {
     Object.assign(this.state, state);

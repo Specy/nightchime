@@ -4,6 +4,7 @@ import { game } from '$game';
 import { musicGameOf } from '$lib/music/accountView';
 import { NOT_RENDERED, readsForServer } from '$lib/music/library/pageLoads';
 import { readProfileIdParam } from '$lib/music/library/addresses';
+import { authorInSearch } from '$lib/music/library/inSearch';
 import { authorQueryOf, EMPTY_VIEW } from '$lib/music/library/view';
 import { music } from '$lib/music/switch.svelte';
 
@@ -25,7 +26,8 @@ export const load: PageLoad = async (event) => {
         const got = await music.service.public.authors.get(
           authorQueryOf(id, EMPTY_VIEW, musicGameOf(game.id))
         );
-        if (got.ok) return { rendered: { page: got.value } };
+        if (got.ok)
+          return { rendered: { page: got.value }, inSearch: authorInSearch(got.value.author) };
       } catch {
         // Fall through to let AuthorPage show its inline offline / retry state.
       }

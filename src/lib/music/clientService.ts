@@ -322,6 +322,10 @@ export function openClientService(
           return got;
         },
         get: (input) => settle(() => client.public.songs.get(input), musicPublicContract.songs.get),
+        related: (input) =>
+          settle(() => client.public.songs.related(input), musicPublicContract.songs.related, {
+            unasked: true,
+          }),
         file: (input) =>
           settle(() => client.public.songs.file(input), musicPublicContract.songs.file),
         versions: (input) =>

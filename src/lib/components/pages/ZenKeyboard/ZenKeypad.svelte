@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { noteLabel } from '$cmp/NoteLabel.svelte';
-  import { zenKeyboardStore } from '$stores/ZenKeyboardStore.svelte';
   import { createKeyboardListener } from '$stores/KeybindsStore.svelte';
   import type { Instrument, ObservableNote } from '$lib/audio/Instrument.svelte';
   import type { NoteNameType, Pitch } from '$core/legacyConfig';
@@ -52,14 +51,13 @@
 </script>
 
 <!-- The Shape is handed the keyboard's notes and decides where each one goes (ADR-0005 §1);
-     the snippet gets the note back plus the Button it came from. The two still come from
-     different clocks - notes from the store, `shape` from the instrument - so during an
-     instrument swap the store can briefly hold the previous instrument's notes; that is
-     exactly what the old `count={...keyboard.length}` did, and the notes now travel with
-     the count instead of being looked up by an index that could outrun the array. -->
+     the snippet gets the note back plus the Button it came from. The Shape, the notes and the
+     labels are all read from the one `instrument`: notes handed over a moment later drew the
+     previous instrument's keys with the new one's labels, and a key past the end of a smaller
+     instrument has none, which took the page down. -->
 <ShapeKeyboard
   shape={instrument.shape}
-  notes={zenKeyboardStore.keyboard}
+  notes={instrument.notes}
   class={'keyboard zen-keyboard' + (noteNameType === '1 2 3' ? ' jianpu-mode' : '')}
   style="transform:scale({scale / 100}) translateY({verticalOffset}px);margin-top:unset"
 >

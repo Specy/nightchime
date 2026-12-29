@@ -39,7 +39,7 @@ function songOf(n: number, changes: Partial<LibrarySong> = {}): LibrarySong {
         title: `Song ${n}`,
         artist: n % 2 === 0 ? 'Some Artist' : null,
         author: {id: 'profile-ben-00000001', handle: 'ben_plays', displayName: n % 3 === 0 ? null : 'Ben', picture: n % 2 === 0 ? 'lyre' : null},
-        facts: {game: GAME, kind: 'composed', instruments: ['Lyre', 'Zither'], lengthMs: 61_000, noteCount: 120, bpm: 220, complexity: 3, keyboardFit: 100},
+        facts: {game: GAME, kind: 'composed', instruments: ['Lyre', 'Zither'], lengthMs: 61_000, noteCount: 120, bpm: 220, complexity: 3, keyboardFit: 100, fitOn: n % 2 === 0 ? 'Lyre' : null},
         downloads: 1282,
         reviews: {count: 4, overall: 4.25, accuracy: null, playability: 3.5},
         publishedAt: new Date(Date.UTC(2026, 10, 3, 12)),

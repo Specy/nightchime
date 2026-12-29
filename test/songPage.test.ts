@@ -262,8 +262,11 @@ describe('the page in each state', () => {
         const facts = [...target.querySelectorAll('.song-facts .fact-pill')].map(pill => text(pill))
         expect(facts[0]).toBe('Composed')
         expect(facts[1]).toMatch(/^(Very easy|Easy|Medium|Hard|Very hard)$/)
-        // One instrument has a key for every note: named once the song's file is read.
-        expect(facts[2]).toMatch(/^Playable on (one instrument|\w[\w ]*)$/)
+        // One instrument has a key for every note, named from the first: the page never changes these
+        // words once it is drawn, as it did when it worked the instrument out from the song's file.
+        expect(facts[2]).toMatch(/^Playable on (?!one instrument)\w[\w ]*$/)
+        await vi.waitFor(() => expect(target.querySelector('.song-complexity-place')).not.toBeNull())
+        expect([...target.querySelectorAll('.song-facts .fact-pill')].map(pill => text(pill))).toEqual(facts)
         expect(facts[3]).toMatch(/^\d+:\d\d$/)
         expect(facts).toHaveLength(5)
         expect(text(target.querySelector('.reviews-average'))).toBe('★ 4.3 4 reviews')
@@ -1079,6 +1082,23 @@ describe('Reviews', () => {
     })
 })
 
+describe('The songs with similar names', () => {
+    it('are listed between its Remixes and "More by", without the song itself, its original and its Remixes, which the page lists already', async () => {
+        harness = await startHarness({signedIn: false})
+        const ids = await seed(harness, [{title: 'Moonlit Path'}, {title: 'Moonlit Path (full version)'}, {title: 'Something else'}])
+        Object.assign(ids, await seed(harness, [{title: 'Moonlit Path (remix)', remixOf: ids['Moonlit Path']}]))
+        await openSong(ids['Moonlit Path'])
+        await vi.waitFor(() => expect(text(target.querySelector('.song-similar h2'))).toBe('Songs with similar names'))
+        const titles = () => [...target.querySelectorAll('.song-similar .song-card-title')].map(title => text(title))
+        expect(titles()).toEqual(['Moonlit Path (full version)'])
+        const list = target.querySelector('.song-similar ul.song-card-list')
+        expect(document.getElementById(list?.getAttribute('aria-labelledby') ?? '')).toBe(target.querySelector('.song-similar h2'))
+        await vi.waitFor(() => expect(target.querySelector('.song-more-by')).not.toBeNull())
+        const order = [...target.querySelectorAll('.song-made-from, .song-similar, .song-more-by')].map(section => section.classList.item(1))
+        expect(order).toEqual(['song-made-from', 'song-similar', 'song-more-by'])
+    })
+})
+
 describe('Remixes and the author', () => {
     it('names what a Remix was edited from, lists the Remixes made from a song with "Show all", and more by its author', async () => {
         harness = await startHarness({signedIn: false})
@@ -1095,6 +1115,8 @@ describe('Remixes and the author', () => {
         expect(text(showAll ?? null)).toBe(`Show all (${REMIXES_SHOWN + 1})`)
         expect(showAll?.getAttribute('href')).toBe(`/library?games=all&madeFrom=${ids['Original Song']}`)
         await vi.waitFor(() => expect(text(target.querySelector('.song-more-by h2'))).toBe('More by Ben'))
+        // None has a name like it.
+        expect(target.querySelector('.song-similar')).toBeNull()
         expect(target.querySelectorAll('.song-more-by .song-card').length).toBeGreaterThan(0)
         expect([...target.querySelectorAll('.song-more-by .song-card-title')].map(row => text(row))).not.toContain('Original Song')
         const profile = target.querySelector('.song-more-by .section-heading-more')
@@ -1674,7 +1696,7 @@ describe('the reads a page opens with', () => {
         expect(get).toHaveBeenCalledWith({id: ids['Moonlit Path']})
     })
 
-    it('draws "More by" the server read with the page at once, and asks the service for it no more once it has started', async () => {
+    it('draws the songs the server read with the page at once, and asks the service for them no more once it has started', async () => {
         harness = await startHarness({signedIn: false})
         const ids = await seed(harness, [{title: 'Moonlit Path'}, {title: 'Starlit Road'}])
         const service = music.service
@@ -1682,11 +1704,11 @@ describe('the reads a page opens with', () => {
         const got = await service.public.songs.get({id: ids['Moonlit Path']})
         const other = await service.public.songs.get({id: ids['Starlit Road']})
         if (!got.ok || !other.ok) throw new Error('the stand-in did not give the songs')
-        const authors = vi.spyOn(service.public.authors, 'get')
+        const reads = vi.spyOn(service.public.songs, 'related')
         // The page hydrates with the server's reads before the App's start code has set the service.
         music.service = null
         openAt(`/library/song/${ids['Moonlit Path']}`)
-        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialMoreBy: {song: ids['Moonlit Path'], songs: [other.value.song]}}}))
+        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialRelated: {song: ids['Moonlit Path'], similar: [], moreBy: [other.value.song]}}}))
         flushSync()
         const moreBy = () => [...target.querySelectorAll('.song-more-by .song-card-title')].map(one => text(one))
         expect(moreBy()).toEqual(['Starlit Road'])
@@ -1694,6 +1716,29 @@ describe('the reads a page opens with', () => {
         flushSync()
         await new Promise(resolve => setTimeout(resolve, 50))
         expect(moreBy()).toEqual(['Starlit Road'])
+        expect(reads).not.toHaveBeenCalled()
+    })
+
+    it('reads the songs it leads to itself, once and in one read, when the server could not', async () => {
+        harness = await startHarness({signedIn: false})
+        const ids = await seed(harness, [{title: 'Moonlit Path'}, {title: 'Moonlit Path (easy)'}, {title: 'Starlit Road'}])
+        const service = music.service
+        if (service === null) throw new Error('the harness started no service')
+        const got = await service.public.songs.get({id: ids['Moonlit Path']})
+        if (!got.ok) throw new Error('the stand-in did not give the song')
+        const reads = vi.spyOn(service.public.songs, 'related')
+        const authors = vi.spyOn(service.public.authors, 'get')
+        // The page hydrates before the App's start code has set the service.
+        music.service = null
+        openAt(`/library/song/${ids['Moonlit Path']}`)
+        mounted.push(mount(SongPage, {target, props: {initial: got.value, initialRelated: null}}))
+        flushSync()
+        music.service = service
+        const titles = (section: string) => [...target.querySelectorAll(`${section} .song-card-title`)].map(one => text(one))
+        await vi.waitFor(() => expect(titles('.song-similar')).toEqual(['Moonlit Path (easy)']))
+        // By the same author, and not said twice.
+        expect(titles('.song-more-by')).toEqual(['Starlit Road'])
+        expect(reads).toHaveBeenCalledOnce()
         expect(authors).not.toHaveBeenCalled()
     })
 })
